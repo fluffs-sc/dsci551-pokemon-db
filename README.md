@@ -9,8 +9,6 @@ Desc: MySQL database built from PokéAPI data, with a query workload, an index e
 
 ## What is here
 
-## Files
-
 **`01_get_data.ipynb`**
 asks PokéAPI for every instance of the "4 things" - type, move, ability and Pokémon; caches each response as JSON. Python only.
 → Output: `cache/` (not uploaded, about 238 MB; this notebook rebuilds it)
