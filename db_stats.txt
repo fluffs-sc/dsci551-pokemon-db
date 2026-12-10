@@ -1,0 +1,126 @@
+
+=== A. Rows and size per table (Table 2) ===
+             table   rows  data_mb  index_mb  total_mb
+             types     21   0.0156    0.0156    0.0313
+           pokemon   1351   0.1094    0.0469    0.1563
+         abilities    375   0.0781    0.0156    0.0938
+             moves    938   0.0781    0.0625    0.1406
+     pokemon_types   2116   0.1406    0.0469    0.1875
+ pokemon_abilities   2947   0.2500    0.0781    0.3281
+     pokemon_moves 665810  66.7344   45.6406  112.3750
+type_effectiveness    120   0.0156    0.0156    0.0313
+             TOTAL 673678  67.4218   45.9218  113.3439
+
+===========================================
+===========================================
+
+
+=== B. Distinct values and NULLs (every table, every column) ===
+             table            column              type nullable   rows  distinct  nulls  null_pct
+             types           type_id      int unsigned       NO     21        21      0       0.0
+             types              name       varchar(20)       NO     21        21      0       0.0
+           pokemon        pokemon_id      int unsigned       NO   1351      1351      0       0.0
+           pokemon              name       varchar(60)       NO   1351      1351      0       0.0
+           pokemon            height smallint unsigned      YES   1351        86      0       0.0
+           pokemon            weight smallint unsigned      YES   1351       550      0       0.0
+           pokemon   base_experience smallint unsigned      YES   1351       201     49       3.6
+           pokemon                hp  tinyint unsigned       NO   1351       109      0       0.0
+           pokemon            attack  tinyint unsigned       NO   1351       131      0       0.0
+           pokemon           defense  tinyint unsigned       NO   1351       120      0       0.0
+           pokemon    special_attack  tinyint unsigned       NO   1351       135      0       0.0
+           pokemon   special_defense  tinyint unsigned       NO   1351       110      0       0.0
+           pokemon             speed  tinyint unsigned       NO   1351       129      0       0.0
+           pokemon   base_stat_total smallint unsigned      YES   1351       241      0       0.0
+         abilities        ability_id      int unsigned       NO    375       375      0       0.0
+         abilities              name       varchar(60)       NO    375       375      0       0.0
+         abilities        generation       varchar(20)      YES    375         7      0       0.0
+         abilities      short_effect              text      YES    375       302     60      16.0
+             moves           move_id      int unsigned       NO    938       938      0       0.0
+             moves              name       varchar(60)       NO    938       938      0       0.0
+             moves           type_id      int unsigned       NO    938        19      0       0.0
+             moves             power smallint unsigned      YES    938        37    338      36.0
+             moves          accuracy  tinyint unsigned      YES    938        12    288      30.7
+             moves                pp  tinyint unsigned      YES    938         9     18       1.9
+             moves          priority           tinyint       NO    938        12      0       0.0
+             moves      damage_class       varchar(10)      YES    938         3      0       0.0
+             moves        generation       varchar(20)      YES    938         9      0       0.0
+     pokemon_types        pokemon_id      int unsigned       NO   2116      1351      0       0.0
+     pokemon_types           type_id      int unsigned       NO   2116        18      0       0.0
+     pokemon_types              slot  tinyint unsigned       NO   2116         2      0       0.0
+ pokemon_abilities        pokemon_id      int unsigned       NO   2947      1346      0       0.0
+ pokemon_abilities        ability_id      int unsigned       NO   2947       314      0       0.0
+ pokemon_abilities         is_hidden        tinyint(1)       NO   2947         2      0       0.0
+ pokemon_abilities              slot  tinyint unsigned       NO   2947         3      0       0.0
+     pokemon_moves        pokemon_id      int unsigned       NO 665810      1317      0       0.0
+     pokemon_moves           move_id      int unsigned       NO 665810       834      0       0.0
+     pokemon_moves     version_group       varchar(40)       NO 665810        27      0       0.0
+     pokemon_moves      learn_method       varchar(40)       NO 665810        11      0       0.0
+     pokemon_moves  level_learned_at  tinyint unsigned       NO 665810        98      0       0.0
+type_effectiveness attacking_type_id      int unsigned       NO    120        18      0       0.0
+type_effectiveness defending_type_id      int unsigned       NO    120        18      0       0.0
+type_effectiveness        multiplier      decimal(3,2)       NO    120         3      0       0.0
+
+===========================================
+===========================================
+
+
+=== C. other numbers for the report ===
+                                                      fact  value
+           distinct version_group (games) in pokemon_moves     27
+                    distinct learn_method in pokemon_moves     11
+pokemon_moves rows: scarlet-violet + level-up (Q11 filter)  12917
+                 moves with power NULL (status moves etc.)    338
+                     moves with accuracy NULL (never miss)    288
+                         pokemon with base_experience NULL     49
+                                      pokemon with 2 types    765
+                        avg pokemon_moves rows per pokemon    506
+                 type_effectiveness rows (non-1x matchups)    120
+                              innodb_buffer_pool_size (MB)    128
+
+===========================================
+===========================================
+
+
+=== D. Rows per learn_method and per version_group in pokemon_moves ===
+          col                           value   rows  pct
+ learn_method                         machine 389115 58.4
+ learn_method                        level-up 169169 25.4
+ learn_method                           tutor  53143  8.0
+ learn_method                             egg  33598  5.0
+ learn_method                           train  19810  3.0
+ learn_method                        reminder    494  0.1
+ learn_method                 xd-purification    332  0.0
+ learn_method                     form-change     82  0.0
+ learn_method                    zygarde-cube     50  0.0
+ learn_method                  light-ball-egg     13  0.0
+ learn_method         stadium-surfing-pikachu      4  0.0
+version_group            ultra-sun-ultra-moon  62021  9.3
+version_group       omega-ruby-alpha-sapphire  54392  8.2
+version_group                  scarlet-violet  54266  8.2
+version_group                        sun-moon  49542  7.4
+version_group                    sword-shield  44207  6.6
+version_group                             x-y  42886  6.4
+version_group                 black-2-white-2  41544  6.2
+version_group                     black-white  33756  5.1
+version_group            heartgold-soulsilver  32216  4.8
+version_group                        platinum  30897  4.6
+version_group                   diamond-pearl  26301  4.0
+version_group brilliant-diamond-shining-pearl  25678  3.9
+version_group                      legends-za  23776  3.6
+version_group                       champions  19810  3.0
+version_group                         emerald  19304  2.9
+version_group               firered-leafgreen  16486  2.5
+version_group                              xd  15694  2.4
+version_group                   ruby-sapphire  13955  2.1
+version_group                       colosseum  12976  1.9
+version_group                         crystal   9286  1.4
+version_group                     gold-silver   9056  1.4
+version_group   lets-go-pikachu-lets-go-eevee   5776  0.9
+version_group                  legends-arceus   5449  0.8
+version_group                          yellow   4152  0.6
+version_group                 red-green-japan   4128  0.6
+version_group                        red-blue   4128  0.6
+version_group                      blue-japan   4128  0.6
+
+===========================================
+===========================================

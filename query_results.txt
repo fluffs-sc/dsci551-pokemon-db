@@ -1,0 +1,617 @@
+Connected to: 26.7.0
+Run at: 2026-12-10 15:13:52
+
+Indexes currently in the database:
+TABLE_NAME          INDEX_NAME         columns_in_index                                              
+------------------  -----------------  --------------------------------------------------------------
+abilities           name               name                                                          
+abilities           PRIMARY            ability_id                                                    
+moves               name               name                                                          
+moves               PRIMARY            move_id                                                       
+moves               type_id            type_id                                                       
+pokemon             idx_bst            base_stat_total                                               
+pokemon             name               name                                                          
+pokemon             PRIMARY            pokemon_id                                                    
+pokemon_abilities   ability_id         ability_id                                                    
+pokemon_abilities   PRIMARY            pokemon_id,ability_id                                         
+pokemon_moves       move_id            move_id                                                       
+pokemon_moves       PRIMARY            pokemon_id,move_id,version_group,learn_method,level_learned_at
+pokemon_types       PRIMARY            pokemon_id,type_id                                            
+pokemon_types       type_id            type_id                                                       
+type_effectiveness  defending_type_id  defending_type_id                                             
+type_effectiveness  PRIMARY            attacking_type_id,defending_type_id                           
+types               name               name                                                          
+types               PRIMARY            type_id                                                       
+
+==============================================================================
+Q1. Which 10 Pokemon have the highest total base stats among Dragon types?
+==============================================================================
+SELECT p.name, p.base_stat_total
+FROM pokemon p
+JOIN pokemon_types pt ON pt.pokemon_id = p.pokemon_id
+JOIN types t          ON t.type_id     = pt.type_id
+WHERE t.name = 'dragon'
+ORDER BY p.base_stat_total DESC
+LIMIT 10
+
+--- Result (10 rows) ---
+name                 base_stat_total
+-------------------  ---------------
+eternatus-eternamax  1125           
+rayquaza-mega        780            
+zygarde-mega         778            
+necrozma-ultra       754            
+zygarde-complete     708            
+latios-mega          700            
+salamence-mega       700            
+baxcalibur-mega      700            
+kyurem-black         700            
+kyurem-white         700            
+
+--- EXPLAIN ---
+EXPLAIN                                                                                                                                                                                                                                                                                                                                                                                                                   
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-> Limit: 10 row(s)
+    -> Sort: p.base_stat_total DESC, limit input to 10 row(s) per chunk
+        -> Stream results  (cost=52.9 rows=117)
+            -> Nested loop inner join  (cost=52.9 rows=117)
+                -> Covering index lookup on pt using type_id (type_id = '16')  (cost=12 rows=117)
+                -> Single-row index lookup on p using PRIMARY (pokemon_id = pt.pokemon_id)  (cost=0.251 rows=1)
+
+
+--- EXPLAIN ANALYZE ---
+-> Limit: 10 row(s)  (actual time=0.326..0.328 rows=10 loops=1)
+    -> Sort: p.base_stat_total DESC, limit input to 10 row(s) per chunk  (actual time=0.326..0.327 rows=10 loops=1)
+        -> Stream results  (cost=52.9 rows=117) (actual time=0.0287..0.297 rows=117 loops=1)
+            -> Nested loop inner join  (cost=52.9 rows=117) (actual time=0.0271..0.269 rows=117 loops=1)
+                -> Covering index lookup on pt using type_id (type_id = '16')  (cost=12 rows=117) (actual time=0.021..0.0357 rows=117 loops=1)
+                -> Single-row index lookup on p using PRIMARY (pokemon_id = pt.pokemon_id)  (cost=0.251 rows=1) (actual time=0.00171..0.00176 rows=1 loops=117)
+
+
+Median time over 7 runs: 0.51 ms
+
+==============================================================================
+Q2. Which Pokemon have base Speed above 100 and base Attack above 100?
+==============================================================================
+SELECT name, speed, attack, base_stat_total
+FROM pokemon
+WHERE speed > 100 AND attack > 100
+ORDER BY base_stat_total DESC
+
+--- Result (90 rows) ---
+name                 speed  attack  base_stat_total
+-------------------  -----  ------  ---------------
+eternatus-eternamax  130    115     1125           
+mewtwo-mega-x        130    190     780            
+rayquaza-mega        115    180     780            
+mewtwo-mega-y        140    150     780            
+necrozma-ultra       129    167     754            
+arceus               120    120     720            
+latios-mega          110    130     700            
+garchomp-mega-z      151    130     700            
+zeraora-mega         153    157     700            
+zamazenta-crowned    128    120     700            
+zacian-crowned       148    150     700            
+salamence-mega       120    145     700            
+metagross-mega       110    145     700            
+diancie-mega         110    160     700            
+mewtwo               130    110     680            
+... (75 more rows)
+
+--- EXPLAIN ---
+EXPLAIN                                                                                                                                                                                                    
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-> Sort: pokemon.base_stat_total DESC  (cost=137 rows=1351)
+    -> Filter: ((pokemon.speed > 100) and (pokemon.attack > 100))  (cost=137 rows=1351)
+        -> Table scan on pokemon  (cost=137 rows=1351)
+
+
+--- EXPLAIN ANALYZE ---
+-> Sort: pokemon.base_stat_total DESC  (cost=137 rows=1351) (actual time=0.628..0.634 rows=90 loops=1)
+    -> Filter: ((pokemon.speed > 100) and (pokemon.attack > 100))  (cost=137 rows=1351) (actual time=0.0685..0.592 rows=90 loops=1)
+        -> Table scan on pokemon  (cost=137 rows=1351) (actual time=0.0466..0.508 rows=1351 loops=1)
+
+
+Median time over 7 runs: 0.97 ms
+
+==============================================================================
+Q3. What is the average base stat total for each type?
+==============================================================================
+SELECT t.name AS type, COUNT(*) AS num_pokemon,
+       ROUND(AVG(p.base_stat_total), 1) AS avg_bst
+FROM pokemon p
+JOIN pokemon_types pt ON pt.pokemon_id = p.pokemon_id
+JOIN types t          ON t.type_id     = pt.type_id
+WHERE t.type_id < 10000 AND t.name <> 'stellar'
+GROUP BY t.name
+ORDER BY avg_bst DESC
+
+--- Result (18 rows) ---
+type      num_pokemon  avg_bst
+--------  -----------  -------
+dragon    117          558.8  
+steel     99           505.2  
+fighting  109          504.9  
+psychic   142          492.6  
+fire      109          476.5  
+dark      99           475.9  
+ice       69           473.8  
+fairy     88           465.6  
+flying    154          462.8  
+ghost     96           461.1  
+rock      104          456.7  
+ground    96           454.8  
+electric  114          448.4  
+water     192          446.0  
+poison    106          437.4  
+... (3 more rows)
+
+--- EXPLAIN ---
+EXPLAIN                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-> Sort: avg_bst DESC
+    -> Stream results  (cost=1457 rows=21)
+        -> Group aggregate: avg(p.base_stat_total), count(0)  (cost=1457 rows=21)
+            -> Nested loop inner join  (cost=967 rows=2127)
+                -> Nested loop inner join  (cost=222 rows=2127)
+                    -> Filter: ((t.type_id < 10000) and (t.`name` <> 'stellar'))  (cost=4.06 rows=18.1)
+                        -> Covering index range scan on t using name over (name < 'stellar') OR ('stellar' < name)  (cost=4.06 rows=20)
+                    -> Covering index lookup on pt using type_id (type_id = t.type_id)  (cost=0.942 rows=118)
+                -> Single-row index lookup on p using PRIMARY (pokemon_id = pt.pokemon_id)  (cost=0.25 rows=1)
+
+
+--- EXPLAIN ANALYZE ---
+-> Sort: avg_bst DESC  (actual time=2.83..2.83 rows=18 loops=1)
+    -> Stream results  (cost=1457 rows=21) (actual time=0.209..2.81 rows=18 loops=1)
+        -> Group aggregate: avg(p.base_stat_total), count(0)  (cost=1457 rows=21) (actual time=0.207..2.8 rows=18 loops=1)
+            -> Nested loop inner join  (cost=967 rows=2127) (actual time=0.0284..2.51 rows=2116 loops=1)
+                -> Nested loop inner join  (cost=222 rows=2127) (actual time=0.0245..0.433 rows=2116 loops=1)
+                    -> Filter: ((t.type_id < 10000) and (t.`name` <> 'stellar'))  (cost=4.06 rows=18.1) (actual time=0.0101..0.024 rows=18 loops=1)
+                        -> Covering index range scan on t using name over (name < 'stellar') OR ('stellar' < name)  (cost=4.06 rows=20) (actual time=0.00921..0.0176 rows=20 loops=1)
+                    -> Covering index lookup on pt using type_id (type_id = t.type_id)  (cost=0.942 rows=118) (actual time=0.0086..0.0172 rows=118 loops=18)
+                -> Single-row index lookup on p using PRIMARY (pokemon_id = pt.pokemon_id)  (cost=0.25 rows=1) (actual time=839e-6..862e-6 rows=1 loops=2116)
+
+
+Median time over 7 runs: 3.22 ms
+
+==============================================================================
+Q4. Which dual-type combinations are most common?
+==============================================================================
+SELECT t1.name AS primary_type, t2.name AS secondary_type, COUNT(*) AS num_pokemon
+FROM pokemon_types a
+JOIN pokemon_types b ON b.pokemon_id = a.pokemon_id AND a.slot = 1 AND b.slot = 2
+JOIN types t1 ON t1.type_id = a.type_id
+JOIN types t2 ON t2.type_id = b.type_id
+GROUP BY t1.name, t2.name
+ORDER BY num_pokemon DESC
+LIMIT 10
+
+--- Result (10 rows) ---
+primary_type  secondary_type  num_pokemon
+------------  --------------  -----------
+normal        flying          31         
+rock          flying          18         
+grass         poison          17         
+bug           flying          15         
+bug           poison          13         
+ghost         grass           11         
+psychic       fairy           10         
+dragon        ground          10         
+water         dark            10         
+water         ground          10         
+
+--- EXPLAIN ---
+EXPLAIN                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-> Limit: 10 row(s)
+    -> Sort: num_pokemon DESC, limit input to 10 row(s) per chunk
+        -> Table scan on <temporary>
+            -> Aggregate using temporary table
+                -> Nested loop inner join  (cost=323 rows=33.1)
+                    -> Nested loop inner join  (cost=311 rows=33.1)
+                        -> Nested loop inner join  (cost=300 rows=33.1)
+                            -> Filter: (a.slot = 1)  (cost=214 rows=212)
+                                -> Table scan on a  (cost=214 rows=2116)
+                            -> Filter: (b.slot = 2)  (cost=0.25 rows=0.157)
+                                -> Index lookup on b using PRIMARY (pokemon_id = a.pokemon_id)  (cost=0.25 rows=1.57)
+                        -> Single-row index lookup on t1 using PRIMARY (type_id = a.type_id)  (cost=0.253 rows=1)
+                    -> Single-row index lookup on t2 using PRIMARY (type_id = b.type_id)  (cost=0.253 rows=1)
+
+
+--- EXPLAIN ANALYZE ---
+-> Limit: 10 row(s)  (actual time=4.68..4.68 rows=10 loops=1)
+    -> Sort: num_pokemon DESC, limit input to 10 row(s) per chunk  (actual time=4.68..4.68 rows=10 loops=1)
+        -> Table scan on <temporary>  (actual time=4.63..4.66 rows=203 loops=1)
+            -> Aggregate using temporary table  (actual time=4.63..4.63 rows=203 loops=1)
+                -> Nested loop inner join  (cost=323 rows=33.1) (actual time=0.0535..4.03 rows=765 loops=1)
+                    -> Nested loop inner join  (cost=311 rows=33.1) (actual time=0.0522..3.5 rows=765 loops=1)
+                        -> Nested loop inner join  (cost=300 rows=33.1) (actual time=0.0505..2.95 rows=765 loops=1)
+                            -> Filter: (a.slot = 1)  (cost=214 rows=212) (actual time=0.0473..0.529 rows=1351 loops=1)
+                                -> Table scan on a  (cost=214 rows=2116) (actual time=0.0467..0.398 rows=2116 loops=1)
+                            -> Filter: (b.slot = 2)  (cost=0.25 rows=0.157) (actual time=0.00139..0.00166 rows=0.566 loops=1351)
+                                -> Index lookup on b using PRIMARY (pokemon_id = a.pokemon_id)  (cost=0.25 rows=1.57) (actual time=0.00108..0.00146 rows=1.57 loops=1351)
+                        -> Single-row index lookup on t1 using PRIMARY (type_id = a.type_id)  (cost=0.253 rows=1) (actual time=526e-6..558e-6 rows=1 loops=765)
+                    -> Single-row index lookup on t2 using PRIMARY (type_id = b.type_id)  (cost=0.253 rows=1) (actual time=501e-6..532e-6 rows=1 loops=765)
+
+
+Median time over 7 runs: 2.68 ms
+
+==============================================================================
+Q5. Which Pokemon have the hidden ability 'regenerator', and what are their types?
+==============================================================================
+SELECT p.name AS pokemon,
+       GROUP_CONCAT(t.name ORDER BY pt.slot SEPARATOR '/') AS types
+FROM abilities ab
+JOIN pokemon_abilities pa ON pa.ability_id = ab.ability_id
+JOIN pokemon p            ON p.pokemon_id  = pa.pokemon_id
+JOIN pokemon_types pt     ON pt.pokemon_id = p.pokemon_id
+JOIN types t              ON t.type_id     = pt.type_id
+WHERE ab.name = 'regenerator' AND pa.is_hidden = TRUE
+GROUP BY p.pokemon_id, p.name
+ORDER BY p.name
+
+--- Result (20 rows) ---
+pokemon         types         
+--------------  --------------
+alomomola       water         
+amoonguss       grass/poison  
+corsola         water/rock    
+cyclizar        dragon/normal 
+duosion         psychic       
+foongus         grass/poison  
+ho-oh           fire/flying   
+klawf           rock          
+mareanie        poison/water  
+reuniclus       psychic       
+slowbro         water/psychic 
+slowbro-galar   poison/psychic
+slowking        water/psychic 
+slowking-galar  poison/psychic
+slowpoke        water/psychic 
+... (5 more rows)
+
+--- EXPLAIN ---
+EXPLAIN                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-> Sort: p.`name`
+    -> Stream results
+        -> Group aggregate: group_concat(`types`.`name` order by pokemon_types.slot ASC separator '/')
+            -> Sort: p.pokemon_id, p.`name`
+                -> Stream results  (cost=17.9 rows=4.39)
+                    -> Nested loop inner join  (cost=17.9 rows=4.39)
+                        -> Nested loop inner join  (cost=16.4 rows=4.39)
+                            -> Nested loop inner join  (cost=15.3 rows=2.8)
+                                -> Filter: (pa.is_hidden = true)  (cost=14.3 rows=2.8)
+                                    -> Index lookup on pa using ability_id (ability_id = '144')  (cost=14.3 rows=28)
+                                -> Single-row index lookup on p using PRIMARY (pokemon_id = pa.pokemon_id)  (cost=0.286 rows=1)
+                            -> Index lookup on pt using PRIMARY (pokemon_id = pa.pokemon_id)  (cost=0.306 rows=1.57)
+                        -> Single-row index lookup on t using PRIMARY (type_id = pt.type_id)  (cost=0.273 rows=1)
+
+
+--- EXPLAIN ANALYZE ---
+-> Sort: p.`name`  (actual time=0.115..0.116 rows=20 loops=1)
+    -> Stream results  (actual time=0.0989..0.11 rows=20 loops=1)
+        -> Group aggregate: group_concat(`types`.`name` order by pokemon_types.slot ASC separator '/')  (actual time=0.0978..0.105 rows=20 loops=1)
+            -> Sort: p.pokemon_id, p.`name`  (actual time=0.0961..0.0978 rows=32 loops=1)
+                -> Stream results  (cost=17.9 rows=4.39) (actual time=0.0304..0.0889 rows=32 loops=1)
+                    -> Nested loop inner join  (cost=17.9 rows=4.39) (actual time=0.0296..0.0839 rows=32 loops=1)
+                        -> Nested loop inner join  (cost=16.4 rows=4.39) (actual time=0.0287..0.0678 rows=32 loops=1)
+                            -> Nested loop inner join  (cost=15.3 rows=2.8) (actual time=0.0267..0.0451 rows=20 loops=1)
+                                -> Filter: (pa.is_hidden = true)  (cost=14.3 rows=2.8) (actual time=0.0244..0.0271 rows=20 loops=1)
+                                    -> Index lookup on pa using ability_id (ability_id = '144')  (cost=14.3 rows=28) (actual time=0.0239..0.0253 rows=28 loops=1)
+                                -> Single-row index lookup on p using PRIMARY (pokemon_id = pa.pokemon_id)  (cost=0.286 rows=1) (actual time=750e-6..775e-6 rows=1 loops=20)
+                            -> Index lookup on pt using PRIMARY (pokemon_id = pa.pokemon_id)  (cost=0.306 rows=1.57) (actual time=775e-6..985e-6 rows=1.6 loops=20)
+                        -> Single-row index lookup on t using PRIMARY (type_id = pt.type_id)  (cost=0.273 rows=1) (actual time=376e-6..396e-6 rows=1 loops=32)
+
+
+Median time over 7 runs: 0.42 ms
+
+==============================================================================
+Q6. Which Fire moves with power >= 90 can charizard learn by levelling up (scarlet-violet), by level?
+==============================================================================
+SELECT DISTINCT m.name AS move, m.power, pm.level_learned_at
+FROM pokemon p
+JOIN pokemon_moves pm ON pm.pokemon_id = p.pokemon_id
+JOIN moves m          ON m.move_id     = pm.move_id
+JOIN types t          ON t.type_id     = m.type_id
+WHERE p.name = 'charizard' AND t.name = 'fire' AND m.power >= 90
+  AND pm.learn_method = 'level-up' AND pm.version_group = 'scarlet-violet'
+ORDER BY pm.level_learned_at
+
+--- Result (4 rows) ---
+move          power  level_learned_at
+------------  -----  ----------------
+heat-wave     95     1               
+flamethrower  90     30              
+inferno       100    54              
+flare-blitz   120    62              
+
+--- EXPLAIN ---
+EXPLAIN                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-> Sort: pm.level_learned_at
+    -> Table scan on <temporary>  (cost=14.6..17.1 rows=15.7)
+        -> Temporary table with deduplication  (cost=14.4..14.4 rows=15.7)
+            -> Nested loop inner join  (cost=10.8 rows=15.7)
+                -> Filter: (m.power >= 90)  (cost=5.32 rows=15.7)
+                    -> Index lookup on m using type_id (type_id = '10')  (cost=5.32 rows=47)
+                -> Covering index lookup on pm using move_id (move_id = m.move_id, pokemon_id = '6', version_group = 'scarlet-violet', learn_method = 'level-up')  (cost=0.256 rows=1)
+
+
+--- EXPLAIN ANALYZE ---
+-> Sort: pm.level_learned_at  (actual time=0.238..0.238 rows=4 loops=1)
+    -> Table scan on <temporary>  (cost=14.6..17.1 rows=15.7) (actual time=0.232..0.232 rows=4 loops=1)
+        -> Temporary table with deduplication  (cost=14.4..14.4 rows=15.7) (actual time=0.231..0.231 rows=4 loops=1)
+            -> Nested loop inner join  (cost=10.8 rows=15.7) (actual time=0.0486..0.218 rows=4 loops=1)
+                -> Filter: (m.power >= 90)  (cost=5.32 rows=15.7) (actual time=0.0413..0.0835 rows=22 loops=1)
+                    -> Index lookup on m using type_id (type_id = '10')  (cost=5.32 rows=47) (actual time=0.0392..0.0782 rows=47 loops=1)
+                -> Covering index lookup on pm using move_id (move_id = m.move_id, pokemon_id = '6', version_group = 'scarlet-violet', learn_method = 'level-up')  (cost=0.256 rows=1) (actual time=0.00587..0.00597 rows=0.182 loops=22)
+
+
+Median time over 7 runs: 0.25 ms
+
+==============================================================================
+Q7. Which Pokemon learn the most distinct moves (across all games and methods)?
+==============================================================================
+SELECT p.name, COUNT(DISTINCT pm.move_id) AS distinct_moves
+FROM pokemon_moves pm
+JOIN pokemon p ON p.pokemon_id = pm.pokemon_id
+GROUP BY p.pokemon_id, p.name
+ORDER BY distinct_moves DESC
+LIMIT 10
+
+--- Result (10 rows) ---
+name          distinct_moves
+------------  --------------
+mew           375           
+arceus        174           
+mewtwo        171           
+clefable      164           
+wigglytuff    159           
+clefairy      158           
+gallade       156           
+jigglypuff    154           
+gallade-mega  146           
+chansey       144           
+
+--- EXPLAIN ---
+EXPLAIN                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-> Limit: 10 row(s)
+    -> Sort: distinct_moves DESC, limit input to 10 row(s) per chunk
+        -> Stream results  (cost=292126 rows=169120)
+            -> Group aggregate: count(distinct pm.move_id)  (cost=292126 rows=169120)
+                -> Nested loop inner join  (cost=99912 rows=834210)
+                    -> Sort: p.pokemon_id, p.`name`  (cost=137 rows=1351)
+                        -> Covering index scan on p using name  (cost=137 rows=1351)
+                    -> Covering index lookup on pm using PRIMARY (pokemon_id = p.pokemon_id)  (cost=12.2 rows=617)
+
+
+--- EXPLAIN ANALYZE ---
+-> Limit: 10 row(s)  (actual time=227..227 rows=10 loops=1)
+    -> Sort: distinct_moves DESC, limit input to 10 row(s) per chunk  (actual time=227..227 rows=10 loops=1)
+        -> Stream results  (cost=292126 rows=169120) (actual time=0.771..227 rows=1317 loops=1)
+            -> Group aggregate: count(distinct pm.move_id)  (cost=292126 rows=169120) (actual time=0.771..226 rows=1317 loops=1)
+                -> Nested loop inner join  (cost=99912 rows=834210) (actual time=0.386..148 rows=665810 loops=1)
+                    -> Sort: p.pokemon_id, p.`name`  (cost=137 rows=1351) (actual time=0.374..0.471 rows=1351 loops=1)
+                        -> Covering index scan on p using name  (cost=137 rows=1351) (actual time=0.0154..0.16 rows=1351 loops=1)
+                    -> Covering index lookup on pm using PRIMARY (pokemon_id = p.pokemon_id)  (cost=12.2 rows=617) (actual time=0.00767..0.0884 rows=493 loops=1351)
+
+
+Median time over 7 runs: 183.11 ms
+
+==============================================================================
+Q8. Which defending types are weak (multiplier above 1) to the most attacking types?
+==============================================================================
+SELECT d.name AS defending_type, COUNT(*) AS num_attacking_types_weak_to
+FROM type_effectiveness e
+JOIN types d ON d.type_id = e.defending_type_id
+WHERE e.multiplier > 1 AND d.type_id < 10000 AND d.name <> 'stellar'
+GROUP BY d.name
+ORDER BY num_attacking_types_weak_to DESC, d.name
+
+--- Result (18 rows) ---
+defending_type  num_attacking_types_weak_to
+--------------  ---------------------------
+grass           5                          
+rock            5                          
+ice             4                          
+bug             3                          
+dark            3                          
+dragon          3                          
+fighting        3                          
+fire            3                          
+flying          3                          
+ground          3                          
+psychic         3                          
+steel           3                          
+fairy           2                          
+ghost           2                          
+poison          2                          
+... (3 more rows)
+
+--- EXPLAIN ---
+EXPLAIN                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-> Sort: num_attacking_types_weak_to DESC, d.`name`
+    -> Table scan on <temporary>
+        -> Aggregate using temporary table
+            -> Nested loop inner join  (cost=26.2 rows=38.1)
+                -> Filter: ((e.multiplier > 1.00) and (e.defending_type_id < 10000))  (cost=12.2 rows=40)
+                    -> Table scan on e  (cost=12.2 rows=120)
+                -> Filter: (d.`name` <> 'stellar')  (cost=0.252 rows=0.952)
+                    -> Single-row index lookup on d using PRIMARY (type_id = e.defending_type_id)  (cost=0.252 rows=1)
+
+
+--- EXPLAIN ANALYZE ---
+-> Sort: num_attacking_types_weak_to DESC, d.`name`  (actual time=0.0758..0.0763 rows=18 loops=1)
+    -> Table scan on <temporary>  (actual time=0.0699..0.0713 rows=18 loops=1)
+        -> Aggregate using temporary table  (actual time=0.0697..0.0697 rows=18 loops=1)
+            -> Nested loop inner join  (cost=26.2 rows=38.1) (actual time=0.0124..0.0559 rows=51 loops=1)
+                -> Filter: ((e.multiplier > 1.00) and (e.defending_type_id < 10000))  (cost=12.2 rows=40) (actual time=0.0103..0.0224 rows=51 loops=1)
+                    -> Table scan on e  (cost=12.2 rows=120) (actual time=0.00933..0.015 rows=120 loops=1)
+                -> Filter: (d.`name` <> 'stellar')  (cost=0.252 rows=0.952) (actual time=471e-6..538e-6 rows=1 loops=51)
+                    -> Single-row index lookup on d using PRIMARY (type_id = e.defending_type_id)  (cost=0.252 rows=1) (actual time=372e-6..391e-6 rows=1 loops=51)
+
+
+Median time over 7 runs: 0.30 ms
+
+==============================================================================
+Q9. Which Pokemon are weak to Ice at a 4x multiplier?
+==============================================================================
+SELECT p.name, t1.name AS type1, t2.name AS type2
+FROM pokemon p
+JOIN pokemon_types a ON a.pokemon_id = p.pokemon_id AND a.slot = 1
+JOIN pokemon_types b ON b.pokemon_id = p.pokemon_id AND b.slot = 2
+JOIN types t1 ON t1.type_id = a.type_id
+JOIN types t2 ON t2.type_id = b.type_id
+JOIN type_effectiveness e1 ON e1.defending_type_id = a.type_id
+JOIN type_effectiveness e2 ON e2.defending_type_id = b.type_id
+                          AND e2.attacking_type_id = e1.attacking_type_id
+JOIN types atk ON atk.type_id = e1.attacking_type_id
+WHERE atk.name = 'ice' AND e1.multiplier * e2.multiplier = 4
+ORDER BY p.name
+
+--- Result (44 rows) ---
+name             type1   type2 
+---------------  ------  ------
+altaria          dragon  flying
+appletun         grass   dragon
+appletun-gmax    grass   dragon
+applin           grass   dragon
+dartrix          grass   flying
+dipplin          grass   dragon
+dragonite        dragon  flying
+dragonite-mega   dragon  flying
+exeggutor-alola  grass   dragon
+flapple          grass   dragon
+flapple-gmax     grass   dragon
+flygon           ground  dragon
+gabite           dragon  ground
+garchomp         dragon  ground
+garchomp-mega    dragon  ground
+... (29 more rows)
+
+--- EXPLAIN ---
+EXPLAIN                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-> Sort: p.`name`
+    -> Stream results  (cost=206 rows=14.7)
+        -> Nested loop inner join  (cost=206 rows=14.7)
+            -> Nested loop inner join  (cost=200 rows=14.7)
+                -> Nested loop inner join  (cost=195 rows=14.7)
+                    -> Nested loop inner join  (cost=190 rows=14.7)
+                        -> Nested loop inner join  (cost=152 rows=94)
+                            -> Nested loop inner join  (cost=3.85 rows=8)
+                                -> Index lookup on e1 using PRIMARY (attacking_type_id = '15')  (cost=1.05 rows=8)
+                                -> Single-row index lookup on t1 using PRIMARY (type_id = e1.defending_type_id)  (cost=0.263 rows=1)
+                            -> Filter: (a.slot = 1)  (cost=6.9 rows=11.8)
+                                -> Index lookup on a using type_id (type_id = e1.defending_type_id)  (cost=6.9 rows=118)
+                        -> Filter: (b.slot = 2)  (cost=0.25 rows=0.157)
+                            -> Index lookup on b using PRIMARY (pokemon_id = a.pokemon_id)  (cost=0.25 rows=1.57)
+                    -> Filter: ((e1.multiplier * e2.multiplier) = 4)  (cost=0.257 rows=1)
+                        -> Single-row index lookup on e2 using PRIMARY (attacking_type_id = '15', defending_type_id = b.type_id)  (cost=0.257 rows=1)
+                -> Single-row index lookup on t2 using PRIMARY (type_id = b.type_id)  (cost=0.257 rows=1)
+            -> Single-row index lookup on p using PRIMARY (pokemon_id = a.pokemon_id)  (cost=0.257 rows=1)
+
+
+--- EXPLAIN ANALYZE ---
+-> Sort: p.`name`  (actual time=1.39..1.39 rows=44 loops=1)
+    -> Stream results  (cost=206 rows=14.7) (actual time=0.0742..1.38 rows=44 loops=1)
+        -> Nested loop inner join  (cost=206 rows=14.7) (actual time=0.0737..1.37 rows=44 loops=1)
+            -> Nested loop inner join  (cost=200 rows=14.7) (actual time=0.0723..1.34 rows=44 loops=1)
+                -> Nested loop inner join  (cost=195 rows=14.7) (actual time=0.0714..1.32 rows=44 loops=1)
+                    -> Nested loop inner join  (cost=190 rows=14.7) (actual time=0.0699..1.14 rows=341 loops=1)
+                        -> Nested loop inner join  (cost=152 rows=94) (actual time=0.067..0.583 rows=584 loops=1)
+                            -> Nested loop inner join  (cost=3.85 rows=8) (actual time=0.00296..0.00767 rows=8 loops=1)
+                                -> Index lookup on e1 using PRIMARY (attacking_type_id = '15')  (cost=1.05 rows=8) (actual time=0.00183..0.00237 rows=8 loops=1)
+                                -> Single-row index lookup on t1 using PRIMARY (type_id = e1.defending_type_id)  (cost=0.263 rows=1) (actual time=516e-6..542e-6 rows=1 loops=8)
+                            -> Filter: (a.slot = 1)  (cost=6.9 rows=11.8) (actual time=0.0507..0.0689 rows=73 loops=8)
+                                -> Index lookup on a using type_id (type_id = e1.defending_type_id)  (cost=6.9 rows=118) (actual time=0.0499..0.0641 rows=124 loops=8)
+                        -> Filter: (b.slot = 2)  (cost=0.25 rows=0.157) (actual time=737e-6..866e-6 rows=0.584 loops=584)
+                            -> Index lookup on b using PRIMARY (pokemon_id = a.pokemon_id)  (cost=0.25 rows=1.57) (actual time=568e-6..730e-6 rows=1.58 loops=584)
+                    -> Filter: ((e1.multiplier * e2.multiplier) = 4)  (cost=0.257 rows=1) (actual time=447e-6..455e-6 rows=0.129 loops=341)
+                        -> Single-row index lookup on e2 using PRIMARY (attacking_type_id = '15', defending_type_id = b.type_id)  (cost=0.257 rows=1) (actual time=313e-6..324e-6 rows=0.449 loops=341)
+                -> Single-row index lookup on t2 using PRIMARY (type_id = b.type_id)  (cost=0.257 rows=1) (actual time=201e-6..225e-6 rows=1 loops=44)
+            -> Single-row index lookup on p using PRIMARY (pokemon_id = a.pokemon_id)  (cost=0.257 rows=1) (actual time=651e-6..668e-6 rows=1 loops=44)
+
+
+Median time over 7 runs: 1.59 ms
+
+==============================================================================
+Q10. Water Pokemon that can learn 'hydro-pump' (power > 90) with base stat total >= 500: name, base stat total, weight
+==============================================================================
+SELECT DISTINCT p.name, p.base_stat_total, p.weight
+FROM pokemon p
+JOIN pokemon_types pt ON pt.pokemon_id = p.pokemon_id
+JOIN types t          ON t.type_id     = pt.type_id
+JOIN pokemon_moves pm ON pm.pokemon_id = p.pokemon_id
+JOIN moves m          ON m.move_id     = pm.move_id
+WHERE t.name = 'water' AND m.name = 'hydro-pump' AND m.power > 90
+  AND p.base_stat_total >= 500
+ORDER BY p.base_stat_total DESC
+
+--- Result (58 rows) ---
+name               base_stat_total  weight
+-----------------  ---------------  ------
+kyogre-primal      770              4300  
+palkia-origin      680              6590  
+palkia             680              3360  
+kyogre             670              3520  
+palafin-hero       650              974   
+greninja-ash       640              400   
+gyarados-mega      640              3050  
+swampert-mega      635              1020  
+greninja-mega      630              400   
+feraligatr-mega    630              1088  
+blastoise-mega     630              1011  
+starmie-mega       620              800   
+wishiwashi-school  620              786   
+volcanion          600              1950  
+manaphy            600              14    
+... (43 more rows)
+
+--- EXPLAIN ---
+EXPLAIN                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-> Sort: p.base_stat_total DESC
+    -> Table scan on <temporary>  (cost=133..136 rows=72.8)
+        -> Temporary table with deduplication  (cost=133..133 rows=72.8)
+            -> Nested loop inner join  (cost=116 rows=72.8)
+                -> Nested loop inner join  (cost=86.7 rows=72.8)
+                    -> Covering index lookup on pt using type_id (type_id = '11')  (cost=19.5 rows=192)
+                    -> Filter: (p.base_stat_total >= 500)  (cost=0.25 rows=0.379)
+                        -> Single-row index lookup on p using PRIMARY (pokemon_id = pt.pokemon_id)  (cost=0.25 rows=1)
+                -> Limit: 1 row(s)  (cost=0.312 rows=1)
+                    -> Covering index lookup on pm using move_id (move_id = '56', pokemon_id = pt.pokemon_id)  (cost=0.312 rows=6.31)
+
+
+--- EXPLAIN ANALYZE ---
+-> Sort: p.base_stat_total DESC  (actual time=0.307..0.309 rows=58 loops=1)
+    -> Table scan on <temporary>  (cost=133..136 rows=72.8) (actual time=0.294..0.299 rows=58 loops=1)
+        -> Temporary table with deduplication  (cost=133..133 rows=72.8) (actual time=0.294..0.294 rows=58 loops=1)
+            -> Nested loop inner join  (cost=116 rows=72.8) (actual time=0.0193..0.281 rows=58 loops=1)
+                -> Nested loop inner join  (cost=86.7 rows=72.8) (actual time=0.0162..0.176 rows=66 loops=1)
+                    -> Covering index lookup on pt using type_id (type_id = '11')  (cost=19.5 rows=192) (actual time=0.012..0.0205 rows=192 loops=1)
+                    -> Filter: (p.base_stat_total >= 500)  (cost=0.25 rows=0.379) (actual time=707e-6..727e-6 rows=0.344 loops=192)
+                        -> Single-row index lookup on p using PRIMARY (pokemon_id = pt.pokemon_id)  (cost=0.25 rows=1) (actual time=589e-6..611e-6 rows=1 loops=192)
+                -> Limit: 1 row(s)  (cost=0.312 rows=1) (actual time=0.00147..0.00149 rows=0.879 loops=66)
+                    -> Covering index lookup on pm using move_id (move_id = '56', pokemon_id = pt.pokemon_id)  (cost=0.312 rows=6.31) (actual time=0.00139..0.00139 rows=0.879 loops=66)
+
+
+Median time over 7 runs: 0.55 ms
+
+==============================================================================
+SUMMARY
+==============================================================================
+query    rows  median_ms
+Q1         10       0.51
+Q2         90       0.97
+Q3         18       3.22
+Q4         10       2.68
+Q5         20       0.42
+Q6          4       0.25
+Q7         10     183.11
+Q8         18       0.30
+Q9         44       1.59
+Q10        58       0.55

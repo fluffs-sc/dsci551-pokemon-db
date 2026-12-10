@@ -1,0 +1,8 @@
+pymysql
+cryptography
+pandas
+requests
+ipywidgets
+matplotlib
+ipykernel
+streamlit
