@@ -7,7 +7,7 @@ Grace Chowdhry
 
 Desc: MySQL database built from PokéAPI data, with a query workload, an index experiment and query-plan analysis.
 
-## What is here
+## What is `/src/`
 
 **`01_get_data.ipynb`**
 asks PokéAPI for every instance of the "4 things" - type, move, ability and Pokémon; caches each response as JSON. Python only.
@@ -36,7 +36,7 @@ streamlit web app live queries against the database. SQL to query database, pyth
 **`schema.sql`**
 drops and rebuilds the 8 tables in `pokedb`; details data types, primary and foreign keys.
 
-**`requirements.txt`**
+**`requirements.txt`** only file not in `/src/` but in main directory with README.md
 Python packages.
 
 
